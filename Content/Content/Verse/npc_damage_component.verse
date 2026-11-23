@@ -31,7 +31,6 @@ npc_damage_component<public> := class<final_super>(component):
     OnBeginSimulation<override>():void =
         (super:)OnBeginSimulation()
 
-        #Get TimeManager
         if:
             SimulationEntity := Entity.GetSimulationEntity[]
         then:

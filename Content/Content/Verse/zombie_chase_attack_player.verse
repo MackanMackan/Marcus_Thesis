@@ -13,22 +13,12 @@ using {/invaliddomain/Marcus_Thesis/Content/Verse/tutorial}
 using { /Fortnite.com/Devices }
 
 
-# NPC behavior: chases the closest player using the navigation mesh and attacks in range.
 zombie_chase_attack_player<public> := class(npc_behavior):
 
-   # Distance (cm) at which the zombie stops and attacks.
     @editable AttackRange:float = 150.0
- 
-    # Damage dealt per attack.
     @editable AttackDamage:float = 10.0
- 
-    # Seconds between attacks.
     @editable AttackCooldown:float = 1.0
- 
-    # How often (seconds) the zombie re-checks which player is closest.
     @editable RetargetInterval:float = 2.0
- 
-    # Optional attack animation from your own skeleton.
     @editable AttackAnimation:?animation_sequence = false
 
     var GoldGiverDevice : gold_giver_device = gold_giver_device{}
@@ -46,7 +36,6 @@ zombie_chase_attack_player<public> := class(npc_behavior):
             for (Obj : Tagged, GoldDevice := gold_giver_device[Obj]):
                 set GoldGiverDevice = GoldDevice
                 
-            # Subscribe to damage and elimination events on this NPC's character.
             Character.DamagedEvent().Subscribe(OnDamaged)
             Character.EliminatedEvent().Subscribe(OnEliminated)
 
@@ -55,6 +44,27 @@ zombie_chase_attack_player<public> := class(npc_behavior):
                 Character.EliminatedEvent().Await()
         else:
             Print("zombie_chase_behavior: could not get character or npc_actions_component")
+
+    # Runs every time the NPC takes damage.
+    OnDamaged(Result:damage_result):void =
+        Print("NPC took {Result.Amount} damage")
+        if (Instigator := Result.Instigator?, Attacker := Instigator.GetInstigatorAgent[]):
+            if (player[Attacker], Gold := Round[Result.Amount]):
+                GoldGiverDevice.GivePlayerGold(Agent := Attacker, Amount:= Gold)
+                Print("Damage came from a player")
+ 
+    # Runs when the NPC is eliminated.
+    OnEliminated(Result:elimination_result):void =
+        if:
+            Player := Result.EliminatingCharacter?
+            Attacker := Player.GetAgent[]
+            Character := Attacker.GetFortCharacter[]
+            Gold := Round[Character.GetMaxHealth()*0.5]
+        then:
+            GoldGiverDevice.GivePlayerGold(Agent := Attacker, Amount:= Gold)
+            Print("NPC was eliminated by another character")
+        else:
+            Print("NPC was eliminated by the environment")
  
     ChaseLoop(Zombie:fort_character, Actions:npc_actions_component)<suspends>:void =
         loop:
@@ -89,7 +99,10 @@ zombie_chase_attack_player<public> := class(npc_behavior):
             if (TargetEntity := Target.GetEntity[]):
                 Actions.Focus(TargetEntity, ?LockFocus := false)
             if (Anim := AttackAnimation?, Controller := Zombie.GetPlayAnimationController[]):
-                Controller.PlayAndAwait(Anim)
+                # Try to match up the animation with the damage to player.
+                Controller.Play(Anim, ?PlayRate := 2.0)
+                Sleep(0.5)
+
             # Re-check range after the swing so players can dodge.
             if (IsInRange[Zombie, Target], Target.IsActive[]):
                 Target.Damage(AttackDamage)
@@ -115,23 +128,9 @@ zombie_chase_attack_player<public> := class(npc_behavior):
                 set Best = option{Character}
         Best?
 
-    # Runs every time the NPC takes damage.
-    OnDamaged(Result:damage_result):void =
-        Print("NPC took {Result.Amount} damage")
-        if (Instigator := Result.Instigator?, Attacker := Instigator.GetInstigatorAgent[]):
-            if (player[Attacker], Gold := Round[Result.Amount]):
-                GoldGiverDevice.GivePlayerGold(Agent := Attacker, Amount:= Gold)
-                Print("Damage came from a player")
- 
-    # Runs when the NPC is eliminated.
-    OnEliminated(Result:elimination_result):void =
-        if:
-            Player := Result.EliminatingCharacter?
-            Attacker := Player.GetAgent[]
-            Character := Attacker.GetFortCharacter[]
-            Gold := Round[Character.GetMaxHealth()*0.5]
-        then:
-            GoldGiverDevice.GivePlayerGold(Agent := Attacker, Amount:= Gold)
-            Print("NPC was eliminated by another character")
-        else:
-            Print("NPC was eliminated by the environment")
+    UpdateZombieHealth<public>(HealthMultiplier:float):void=
+        if (Character := GetAgent[].GetFortCharacter[]):
+            NewHealth := Character.GetHealth() * HealthMultiplier
+            Character.SetMaxHealth(NewHealth)
+            Character.SetHealth(NewHealth)
+            Print("New Zombie Health is {Character.GetHealth()}", ?Duration := 6.0)
