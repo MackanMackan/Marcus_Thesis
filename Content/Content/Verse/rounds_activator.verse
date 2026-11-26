@@ -43,6 +43,7 @@ rounds_activator := class(creative_device):
         Print("Zombies alive: {ZombiesAlive}")
         if (NPCZombie := zombie_chase_attack_player[Agent.GetNPCBehavior[]], RoundSettings := SpawnSettings[ActiveRound-1]):
             NPCZombie.UpdateZombieHealth(RoundSettings.HealthMultiplier)
+            NPCZombie.UpdateZombieMovetype(RoundSettings.MoveType)
             Print("Set zombie new health of {RoundSettings.HealthMultiplier}")
     
     OnZombieEliminated(Result:device_ai_interaction_result):void =
@@ -82,3 +83,4 @@ rounds_activator := class(creative_device):
 rounds_spawn_settings := struct<concrete>:
     @editable Amount:int = 0
     @editable HealthMultiplier:float = 1.0
+    @editable MoveType:movement_type = movement_type.Walking

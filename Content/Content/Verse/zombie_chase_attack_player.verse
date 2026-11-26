@@ -22,6 +22,7 @@ zombie_chase_attack_player<public> := class(npc_behavior):
     @editable AttackAnimation:?animation_sequence = false
 
     var GoldGiverDevice : gold_giver_device = gold_giver_device{}
+    var ZombieMoveType : movement_type = movement_type.Walking
  
     OnBegin<override>()<suspends>:void =
         if:
@@ -76,7 +77,7 @@ zombie_chase_attack_player<public> := class(npc_behavior):
                 Reached := race:
                     # Pathfind toward the moving player until within AttackRange.
                     block:
-                        NavResult := Actions.NavigateTo(NavTarget, ?MovementType := movement_type.Walking, ?ReachRadius := AttackRange)
+                        NavResult := Actions.NavigateTo(NavTarget, ?MovementType := ZombieMoveType, ?ReachRadius := AttackRange)
                         if (Error := NavResult.GetError[]):
                             if (Error = navigation_action_error_type.Unreachable or Error = navigation_action_error_type.Blocked):
                                 Print("zombie_chase_behavior: target unreachable, check the navigation mesh")
@@ -134,3 +135,6 @@ zombie_chase_attack_player<public> := class(npc_behavior):
             Character.SetMaxHealth(NewHealth)
             Character.SetHealth(NewHealth)
             Print("New Zombie Health is {Character.GetHealth()}", ?Duration := 6.0)
+
+    UpdateZombieMovetype<public>(MovementType:movement_type):void=
+        set ZombieMoveType = MovementType
